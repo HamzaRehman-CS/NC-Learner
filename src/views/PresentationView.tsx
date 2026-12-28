@@ -9,7 +9,6 @@ import {
   Minimize2,
   Play,
   Rocket,
-  Sparkles,
 } from 'lucide-react';
 import { NCLearnerLogo } from '../components/LayoutShell';
 import { PresentationQuizFinale } from './PresentationQuizFinale';
@@ -132,25 +131,25 @@ export const PresentationView: React.FC = () => {
   const carMethods = [
     {
       name: 'Bisection Method',
-      how: 'Starts with [0, 5] s and cuts the road interval in half each step until the car stops at 35 m.',
+      how: 'Starts with a time bracket [0, 5] s where the car has not yet reached 35 m at t = 0 and has passed 35 m by t = 5. At every step, it halves the interval and keeps the half containing the 35 m target until it locks onto 2.26 s.',
       formula: 'c = (a + b) / 2',
       color: 'text-[#0071e3] bg-blue-50 border-blue-300',
     },
     {
       name: 'Fixed-Point Iteration',
-      how: 'Rewrites the braking equation as t = g(t) and feeds each time guess back in until it settles.',
-      formula: 't_new = (d_target + 0.5·a·t₀²) / v₀',
+      how: 'Rewrites the car braking distance equation into t = g(t) so we can plug in an initial time guess t₀ = 1 s. Each new output becomes the next guess, stepping closer to the 35 m stopping time at 2.26 s.',
+      formula: 't_new = g(t₀)',
       color: 'text-purple-700 bg-purple-50 border-purple-300',
     },
     {
       name: 'Newton-Raphson Method',
-      how: 'Uses the car’s current speed df(t) as a tangent slope to jump straight to the 35 m stopping time in 4 steps.',
-      formula: 't_new = t₀ - f(t₀) / f′(t₀)',
+      how: 'Uses both the remaining distance f(t) and the car’s instantaneous speed df(t) to draw a tangent line toward zero. Because it follows the exact slope, the car finds the 35 m stopping time in just 4 steps.',
+      formula: 't_new = t₀ - f(t₀) / df(t₀)',
       color: 'text-emerald-700 bg-emerald-50 border-emerald-300',
     },
     {
       name: 'Secant Method',
-      how: 'Connects two recent time guesses with a straight line — finding the 35 m stop in 4 steps without needing derivatives.',
+      how: 'Draws a straight line through two recent time guesses t₀ and t₁ to estimate where the car hits 35 m. It achieves fast convergence in 4 steps without requiring us to compute a calculus derivative.',
       formula: 't₂ = t₁ - f(t₁)(t₁ - t₀) / (f(t₁) - f(t₀))',
       color: 'text-amber-700 bg-amber-50 border-amber-300',
     },
@@ -165,34 +164,31 @@ export const PresentationView: React.FC = () => {
   const errDetails = [
     {
       title: 'Absolute Error (Ea)',
-      formula: 'Ea = |True - Approx|',
-      example: 'Paper Marks Example: Total = 50 marks, you scored 47 → Ea = |50 - 47| = 3 marks.',
-      targetNote: 'Target Example: Target = 100 m, Shot = 99 m → Ea = 1 m.',
-      barPct: 25,
+      formula: 'Ea = |True Value - Experimental Value|',
+      example: 'Target = 100 m, Shot = 87 m → Ea = |100 - 87| = 13 m.',
+      barPct: 13,
       color: 'bg-blue-500',
     },
     {
       title: 'Relative Error (Er)',
-      formula: 'Er = Ea / |True|',
-      example: 'Paper Marks Example: 3 marks out of 50 → Er = 3 / 50 = 0.06.',
-      targetNote: '1 m off on 10 m target = 0.10 (big), vs 1 m off on 100 m = 0.01 (tiny).',
-      barPct: 45,
+      formula: 'Er = Absolute Error / |True Value|',
+      example: 'Target = 100 m, Ea = 13 m → Er = 13 / 100 = 0.13.',
+      barPct: 13,
       color: 'bg-amber-500',
     },
     {
       title: 'Percentage Error (Ep)',
-      formula: 'Ep = Er × 100%',
-      example: 'Paper Marks Example: 0.06 × 100% = 6% error.',
-      targetNote: 'Turns Relative Error into a clear percentage anyone can judge instantly.',
-      barPct: 60,
+      formula: 'Ep = Relative Error × 100%',
+      example: 'Er = 0.13 → Ep = 0.13 × 100% = 13%.',
+      barPct: 13,
       color: 'bg-emerald-500',
     },
   ];
 
   const archeryFormulas = [
-    { name: 'Absolute Error', formula: 'Ea = |True - Shot|' },
-    { name: 'Relative Error', formula: 'Er = Ea / |True|' },
-    { name: 'Percentage Error', formula: 'Ep = Er × 100%' },
+    { name: 'Absolute Error', formula: 'Ea = |True Value - Experimental Value|' },
+    { name: 'Relative Error', formula: 'Er = Absolute Error / |True Value|' },
+    { name: 'Percentage Error', formula: 'Ep = Relative Error × 100%' },
   ];
 
   const fdHistory = [
@@ -246,7 +242,6 @@ export const PresentationView: React.FC = () => {
     },
   ];
 
-  const hasSpaceSteps = slide >= 1 && slide <= 11;
   const wrapWidth = isFullscreen ? 'max-w-7xl w-full' : 'max-w-6xl w-full';
 
   return (
@@ -434,7 +429,7 @@ export const PresentationView: React.FC = () => {
                       />
                     </div>
                     <div className="rounded-2xl bg-white p-4 border border-black/5 text-base text-[#424245]">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> Follows <em>divide and conquer</em> — we keep dividing the interval [a, b] in half until we trap the root.
+                      <strong className="text-[#1d1d1f]">Definition:</strong> A bracketing root-finding method that follows a divide-and-conquer strategy by repeatedly halving an interval where the function changes sign.
                     </div>
                   </div>
 
@@ -452,7 +447,7 @@ export const PresentationView: React.FC = () => {
                       />
                     </div>
                     <div className="rounded-2xl bg-white p-4 border border-black/5 text-base text-[#424245]">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> Rewrites f(x) = 0 into x = g(x) and feeds each output back in until the guess settles on the root.
+                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that rearranges an equation so the variable equals a new function, repeating until consecutive guesses converge.
                     </div>
                   </div>
                 </div>
@@ -475,11 +470,8 @@ export const PresentationView: React.FC = () => {
                       />
                     </div>
                     <p className="text-base text-[#424245] bg-white p-4 rounded-2xl border border-black/5">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> Starts from one guess and slides down the tangent slope f′(x) to reach the root rapidly.
+                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that uses the tangent line at an initial guess to step rapidly toward the root.
                     </p>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-center py-3 rounded-2xl bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      x₁ = x₀ - f(x₀) / f′(x₀)
-                    </div>
                   </div>
 
                   <div className="rounded-3xl bg-[#f5f5f7] border border-black/5 p-6 sm:p-8 space-y-4">
@@ -493,11 +485,8 @@ export const PresentationView: React.FC = () => {
                       />
                     </div>
                     <p className="text-base text-[#424245] bg-white p-4 rounded-2xl border border-black/5">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> Connects two guesses with a secant line to estimate the slope without needing a derivative.
+                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that connects two consecutive guesses with a straight secant line to approximate the root without needing a derivative.
                     </p>
-                    <div className="font-mono text-sm sm:text-base font-extrabold text-center py-3 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200">
-                      x₂ = x₁ - f(x₁)(x₁ - x₀) / (f(x₁) - f(x₀))
-                    </div>
                   </div>
                 </div>
               </div>
@@ -608,7 +597,6 @@ export const PresentationView: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-lg sm:text-xl text-[#1d1d1f] font-semibold">{errDetails[errDetailIdx].example}</p>
-                  <p className="text-base text-[#6e6e73]">{errDetails[errDetailIdx].targetNote}</p>
                   <div className="w-72 h-3 rounded-full bg-white overflow-hidden border border-black/10">
                     <motion.div
                       animate={{ width: `${errDetails[errDetailIdx].barPct}%` }}
@@ -763,9 +751,6 @@ export const PresentationView: React.FC = () => {
             {/* SLIDE 12: CONCLUSION + START QUIZ OR QUIZ FINALE */}
             {slide === 12 && !quizStarted && (
               <div className="max-w-4xl mx-auto text-center space-y-7 py-2">
-                <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-[#0071e3]">
-                  <Sparkles className="w-8 h-8" />
-                </div>
                 <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f]">Conclusion</h2>
                 <p className="text-lg sm:text-2xl text-[#424245] leading-relaxed">
                   We built <strong>NC Learner</strong> because Numerical Computations should not stay trapped in static tables and equations.
@@ -799,27 +784,17 @@ export const PresentationView: React.FC = () => {
           <ChevronLeft className="w-4 h-4" /> Previous
         </button>
 
-        <div className="flex items-center gap-4">
-          {hasSpaceSteps && (
+        <div className="hidden sm:flex items-center gap-2">
+          {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
             <button
-              onClick={advanceWithinSlide}
-              className="px-4 py-1.5 rounded-full bg-[#f5f5f7] hover:bg-black/10 text-xs sm:text-sm font-mono font-bold text-[#1d1d1f] cursor-pointer"
-            >
-              Space: Next Step
-            </button>
-          )}
-          <div className="hidden sm:flex items-center gap-2">
-            {Array.from({ length: TOTAL_SLIDES }).map((_, idx) => (
-              <button
-                key={idx}
-                onClick={() => { setQuizStarted(false); setSlide(idx); }}
-                className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                  slide === idx ? 'w-7 bg-[#0071e3]' : 'w-2.5 bg-black/15 hover:bg-black/30'
-                }`}
-                aria-label={`Slide ${idx + 1}`}
-              />
-            ))}
-          </div>
+              key={idx}
+              onClick={() => { setQuizStarted(false); setSlide(idx); }}
+              className={`h-2.5 rounded-full transition-all cursor-pointer ${
+                slide === idx ? 'w-7 bg-[#0071e3]' : 'w-2.5 bg-black/15 hover:bg-black/30'
+              }`}
+              aria-label={`Slide ${idx + 1}`}
+            />
+          ))}
         </div>
 
         <button
