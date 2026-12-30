@@ -272,10 +272,44 @@ export const PresentationView: React.FC = () => {
   const bracketX1 = currentCarFrame.distA !== undefined ? distToX(currentCarFrame.distA) : 40;
   const bracketX2 = currentCarFrame.distB !== undefined ? distToX(currentCarFrame.distB) : 590;
 
+  // Per-module distinct color themes
+  const theme =
+    slide >= 2 && slide <= 4
+      ? {
+          label: 'Module 1 · Root Finding',
+          stage: 'bg-gradient-to-br from-white via-blue-50/55 to-sky-50/70 border-blue-200',
+          bar: 'bg-[#0071e3]',
+          pill: 'bg-blue-100 text-[#0071e3] border-blue-200',
+          nextBtn: 'bg-[#0071e3] hover:bg-[#0066cc]',
+        }
+      : slide >= 5 && slide <= 7
+      ? {
+          label: 'Module 2 · Error Analysis',
+          stage: 'bg-gradient-to-br from-white via-emerald-50/55 to-teal-50/70 border-emerald-200',
+          bar: 'bg-emerald-600',
+          pill: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+          nextBtn: 'bg-emerald-600 hover:bg-emerald-700',
+        }
+      : slide >= 8 && slide <= 10
+      ? {
+          label: 'Module 3 · Finite Differences',
+          stage: 'bg-gradient-to-br from-white via-amber-50/55 to-orange-50/70 border-amber-200',
+          bar: 'bg-amber-500',
+          pill: 'bg-amber-100 text-amber-800 border-amber-200',
+          nextBtn: 'bg-amber-500 hover:bg-amber-600',
+        }
+      : {
+          label: '',
+          stage: 'bg-white border-black/10',
+          bar: 'bg-[#0071e3]',
+          pill: '',
+          nextBtn: 'bg-[#0071e3] hover:bg-[#0066cc]',
+        };
+
   return (
     <div
       ref={stageRef}
-      className={`relative flex flex-col justify-between bg-white border border-black/10 shadow-sm overflow-hidden transition-all ${
+      className={`relative flex flex-col justify-between border shadow-sm overflow-hidden transition-colors duration-300 ${theme.stage} ${
         isFullscreen
           ? 'fixed inset-0 z-50 w-screen h-screen rounded-none p-8 sm:p-12'
           : 'rounded-3xl p-6 sm:p-8 min-h-[580px]'
@@ -283,11 +317,16 @@ export const PresentationView: React.FC = () => {
     >
       <AmbientStageGlyphs />
 
-      {/* Top Progress + Full Page Button */}
+      {/* Top Module Tag + Progress + Full Page Button */}
       <div className="relative z-10 flex items-center justify-between gap-4 mb-4">
-        <div className="flex-1 h-2 rounded-full bg-[#f5f5f7] overflow-hidden">
+        {theme.label && (
+          <span className={`shrink-0 px-3.5 py-1 rounded-full border text-xs sm:text-sm font-extrabold ${theme.pill}`}>
+            {theme.label}
+          </span>
+        )}
+        <div className="flex-1 h-2 rounded-full bg-black/5 overflow-hidden">
           <motion.div
-            className="h-full bg-[#0071e3] rounded-full"
+            className={`h-full rounded-full ${theme.bar}`}
             animate={{ width: `${((slide + 1) / TOTAL_SLIDES) * 100}%` }}
             transition={{ duration: 0.35, ease: EASE }}
           />
@@ -335,7 +374,7 @@ export const PresentationView: React.FC = () => {
                     NC Learner
                   </h1>
                   <p className="text-xl sm:text-2xl font-medium text-[#424245]">
-                    Watch Numerical Computations Move — Not Just Sit on Paper
+                    Don’t just read it on paper — see how it works in real life.
                   </p>
                 </div>
 
@@ -500,7 +539,6 @@ export const PresentationView: React.FC = () => {
                 <div
                   onClick={advanceWithinSlide}
                   className="relative rounded-3xl bg-[#f5f5f7] border border-black/10 p-4 cursor-pointer"
-                  title="Press Space or click to step iterations"
                 >
                   <svg viewBox="0 0 640 124" className="w-full h-36 sm:h-44 rounded-2xl bg-slate-900">
                     {/* Asphalt Road */}
@@ -883,7 +921,7 @@ export const PresentationView: React.FC = () => {
               key={idx}
               onClick={() => { setQuizStarted(false); setSlide(idx); }}
               className={`h-2.5 rounded-full transition-all cursor-pointer ${
-                slide === idx ? 'w-7 bg-[#0071e3]' : 'w-2.5 bg-black/15 hover:bg-black/30'
+                slide === idx ? `w-7 ${theme.bar}` : 'w-2.5 bg-black/15 hover:bg-black/30'
               }`}
               aria-label={`Slide ${idx + 1}`}
             />
@@ -893,7 +931,7 @@ export const PresentationView: React.FC = () => {
         <button
           onClick={() => { setQuizStarted(false); setSlide((s) => Math.min(TOTAL_SLIDES - 1, s + 1)); }}
           disabled={slide === TOTAL_SLIDES - 1}
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#0071e3] text-sm font-bold text-white disabled:opacity-35 cursor-pointer"
+          className={`inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-bold text-white disabled:opacity-35 cursor-pointer transition-colors ${theme.nextBtn}`}
         >
           Next <ChevronRight className="w-4 h-4" />
         </button>

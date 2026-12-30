@@ -62,7 +62,7 @@ export const SpeedErrorView: React.FC = () => {
   const errorPieData = useMemo(() => {
     if (!hasHit) {
       return [
-        { name: 'Target Ready', value: 100, color: '#E5E7EB', display: '100%' },
+        { name: 'Target', value: 100, color: '#E5E7EB', display: '100%' },
       ];
     }
     const accuracy = Math.max(0, 100 - ep);
@@ -115,29 +115,27 @@ export const SpeedErrorView: React.FC = () => {
               <span className="text-xs font-semibold text-[#1D1D1F]">
                 Target = {trueVal}m • Aim = {shotVal}m
               </span>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold ${
-                  !hasHit
-                    ? 'bg-slate-100 text-[#6E6E73]'
+              {(isShooting || hasHit) && (
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-semibold ${
+                    isBullseye
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : hitsGround || missesHigh
+                      ? 'bg-rose-100 text-rose-700'
+                      : 'bg-sky-50 text-[#0071E3]'
+                  }`}
+                >
+                  {isShooting
+                    ? 'Arrow in Flight...'
                     : isBullseye
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : hitsGround || missesHigh
-                    ? 'bg-rose-100 text-rose-700'
-                    : 'bg-sky-50 text-[#0071E3]'
-                }`}
-              >
-                {isShooting
-                  ? 'Arrow in Flight...'
-                  : !hasHit
-                  ? 'Ready to Shoot'
-                  : isBullseye
-                  ? '100% Accurate (No Error!)'
-                  : hitsGround
-                  ? `Hit Ground! (${accuracy.toFixed(1)}% Acc)`
-                  : missesHigh
-                  ? `Missed High! (${accuracy.toFixed(1)}% Acc)`
-                  : `Accuracy: ${accuracy.toFixed(1)}%`}
-              </span>
+                    ? '100% Accurate (No Error!)'
+                    : hitsGround
+                    ? `Hit Ground! (${accuracy.toFixed(1)}% Acc)`
+                    : missesHigh
+                    ? `Missed High! (${accuracy.toFixed(1)}% Acc)`
+                    : `Accuracy: ${accuracy.toFixed(1)}%`}
+                </span>
+              )}
             </div>
 
             <svg
@@ -305,7 +303,7 @@ export const SpeedErrorView: React.FC = () => {
                 {hasHit ? ea.toFixed(2) : '—'}
               </div>
               <div className="text-[11px] text-[#6E6E73] mt-0.5">
-                {hasHit ? '|True − Shot|' : 'Shoot arrow first'}
+                |True − Shot|
               </div>
             </div>
 
@@ -315,7 +313,7 @@ export const SpeedErrorView: React.FC = () => {
                 {hasHit ? er.toFixed(4) : '—'}
               </div>
               <div className="text-[11px] text-[#6E6E73] mt-0.5">
-                {hasHit ? 'Ea / |True|' : 'Shoot arrow first'}
+                Ea / |True|
               </div>
             </div>
 
@@ -325,7 +323,7 @@ export const SpeedErrorView: React.FC = () => {
                 {hasHit ? `${ep.toFixed(2)}%` : '—'}
               </div>
               <div className="text-[11px] text-[#6E6E73] mt-0.5">
-                {hasHit ? 'Er × 100%' : 'Shoot arrow first'}
+                Er × 100%
               </div>
             </div>
           </div>
@@ -392,10 +390,10 @@ export const SpeedErrorView: React.FC = () => {
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6E73]">
-                    {hasHit ? 'Accuracy' : 'Status'}
+                    Accuracy
                   </span>
                   <span className="text-xl sm:text-2xl font-extrabold font-mono text-[#1D1D1F]">
-                    {hasHit ? `${Math.max(0, 100 - ep).toFixed(1)}%` : 'READY'}
+                    {hasHit ? `${Math.max(0, 100 - ep).toFixed(1)}%` : '—'}
                   </span>
                 </div>
               </div>
@@ -410,6 +408,7 @@ export const SpeedErrorView: React.FC = () => {
                     bg: 'bg-orange-50 border-orange-300',
                     value: hasHit ? `${ea.toFixed(2)} m` : '—',
                     pct: hasHit ? Math.min(100, (ea / Math.max(1, Math.abs(trueVal))) * 100) : 0,
+                    formula: '|True − Shot|',
                     calc: `|${trueVal} − ${shotVal}| = ${ea.toFixed(2)} m`,
                   },
                   {
@@ -419,6 +418,7 @@ export const SpeedErrorView: React.FC = () => {
                     bg: 'bg-blue-50 border-blue-300',
                     value: hasHit ? er.toFixed(4) : '—',
                     pct: hasHit ? Math.min(100, er * 100) : 0,
+                    formula: 'Ea / |True|',
                     calc: `${ea.toFixed(2)} / |${trueVal}| = ${er.toFixed(4)}`,
                   },
                   {
@@ -428,6 +428,7 @@ export const SpeedErrorView: React.FC = () => {
                     bg: 'bg-emerald-50 border-emerald-300',
                     value: hasHit ? `${ep.toFixed(2)}%` : '—',
                     pct: hasHit ? Math.min(100, ep) : 0,
+                    formula: 'Er × 100%',
                     calc: `${er.toFixed(4)} × 100% = ${ep.toFixed(2)}%`,
                   },
                 ].map((m) => {
@@ -456,7 +457,7 @@ export const SpeedErrorView: React.FC = () => {
                       </div>
                       {selected && (
                         <div className="mt-1 font-mono text-[11px] font-semibold text-[#424245]">
-                          {hasHit ? m.calc : 'Click Shoot Arrow or a preset above to calculate'}
+                          {hasHit ? m.calc : m.formula}
                         </div>
                       )}
                     </button>
