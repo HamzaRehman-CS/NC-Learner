@@ -14,6 +14,7 @@ export const SpeedErrorView: React.FC = () => {
   const [arrowProgress, setArrowProgress] = useState(0);
   const [isShooting, setIsShooting] = useState(false);
   const [hasHit, setHasHit] = useState(false);
+  const [activeMetric, setActiveMetric] = useState<'ea' | 'er' | 'ep'>('ea');
 
   const triggerShoot = () => {
     setHasHit(false);
@@ -329,19 +330,42 @@ export const SpeedErrorView: React.FC = () => {
             </div>
           </div>
 
-          <div className="apple-card p-4 flex-1 flex flex-col min-h-0">
-            <div className="flex items-center justify-between mb-2 shrink-0">
+          <div className="apple-card p-4 flex-1 flex flex-col justify-between gap-3 min-h-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
               <span className="text-xs font-semibold text-[#1D1D1F]">
-                Error Distribution (Ea, Er & Ep)
+                Interactive Error &amp; Accuracy Breakdown
               </span>
-              {!hasHit && (
-                <span className="text-[11px] text-[#6E6E73]">
-                  Waiting for arrow to hit target...
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { label: 'Bullseye (100m)', val: 100 },
+                  { label: 'Close (97m)', val: 97 },
+                  { label: 'Off (87m)', val: 87 },
+                  { label: 'Miss (70m)', val: 70 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    onClick={() => {
+                      setTrueVal(100);
+                      setShotVal(preset.val);
+                      setHasHit(false);
+                      setArrowProgress(0);
+                      setIsShooting(true);
+                    }}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer ${
+                      shotVal === preset.val
+                        ? 'bg-[#0071E3] text-white'
+                        : 'bg-[#F5F5F7] text-[#424245] hover:bg-black/10'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex-1 min-h-[160px] flex items-center gap-4">
-              <div className="w-1/2 h-full min-h-[150px]">
+
+            <div className="flex-1 min-h-[160px] grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
+              {/* Left 5 Cols: Large Responsive Donut Gauge with Center Accuracy */}
+              <div className="sm:col-span-5 relative h-full min-h-[160px] flex items-center justify-center">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -350,8 +374,8 @@ export const SpeedErrorView: React.FC = () => {
                       nameKey="name"
                       cx="50%"
                       cy="50%"
-                      innerRadius={38}
-                      outerRadius={62}
+                      innerRadius="58%"
+                      outerRadius="90%"
                       paddingAngle={hasHit ? 3 : 0}
                       isAnimationActive={false}
                     >
@@ -366,32 +390,78 @@ export const SpeedErrorView: React.FC = () => {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#6E6E73]">
+                    {hasHit ? 'Accuracy' : 'Status'}
+                  </span>
+                  <span className="text-xl sm:text-2xl font-extrabold font-mono text-[#1D1D1F]">
+                    {hasHit ? `${Math.max(0, 100 - ep).toFixed(1)}%` : 'READY'}
+                  </span>
+                </div>
               </div>
-              <div className="w-1/2 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#F97316]" /> Absolute (Ea)
-                  </span>
-                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? `${ea.toFixed(2)} m` : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#0071E3]" /> Relative (Er)
-                  </span>
-                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? er.toFixed(4) : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> Percent (Ep)
-                  </span>
-                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? `${ep.toFixed(2)}%` : '—'}</span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-black/5">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#6E6E73]">
-                    <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] border border-emerald-300" /> Accuracy
-                  </span>
-                  <span className="font-mono font-bold text-emerald-700">{hasHit ? `${Math.max(0, 100 - ep).toFixed(2)}%` : '—'}</span>
-                </div>
+
+              {/* Right 7 Cols: Interactive Color-Coded Error Meters */}
+              <div className="sm:col-span-7 flex flex-col justify-center gap-2.5">
+                {[
+                  {
+                    key: 'ea' as const,
+                    label: 'Absolute Error (Ea)',
+                    color: '#F97316',
+                    bg: 'bg-orange-50 border-orange-300',
+                    value: hasHit ? `${ea.toFixed(2)} m` : '—',
+                    pct: hasHit ? Math.min(100, (ea / Math.max(1, Math.abs(trueVal))) * 100) : 0,
+                    calc: `|${trueVal} − ${shotVal}| = ${ea.toFixed(2)} m`,
+                  },
+                  {
+                    key: 'er' as const,
+                    label: 'Relative Error (Er)',
+                    color: '#0071E3',
+                    bg: 'bg-blue-50 border-blue-300',
+                    value: hasHit ? er.toFixed(4) : '—',
+                    pct: hasHit ? Math.min(100, er * 100) : 0,
+                    calc: `${ea.toFixed(2)} / |${trueVal}| = ${er.toFixed(4)}`,
+                  },
+                  {
+                    key: 'ep' as const,
+                    label: 'Percentage Error (Ep)',
+                    color: '#10B981',
+                    bg: 'bg-emerald-50 border-emerald-300',
+                    value: hasHit ? `${ep.toFixed(2)}%` : '—',
+                    pct: hasHit ? Math.min(100, ep) : 0,
+                    calc: `${er.toFixed(4)} × 100% = ${ep.toFixed(2)}%`,
+                  },
+                ].map((m) => {
+                  const selected = activeMetric === m.key;
+                  return (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setActiveMetric(m.key)}
+                      className={`w-full text-left rounded-2xl p-2.5 border transition cursor-pointer ${
+                        selected ? m.bg : 'bg-[#F5F5F7] border-transparent hover:border-black/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1D1D1F]">
+                          <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: m.color }} />
+                          {m.label}
+                        </span>
+                        <span className="font-mono font-bold text-[#1D1D1F]">{m.value}</span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-white overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{ width: `${m.pct}%`, backgroundColor: m.color }}
+                        />
+                      </div>
+                      {selected && (
+                        <div className="mt-1 font-mono text-[11px] font-semibold text-[#424245]">
+                          {hasHit ? m.calc : 'Click Shoot Arrow or a preset above to calculate'}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
