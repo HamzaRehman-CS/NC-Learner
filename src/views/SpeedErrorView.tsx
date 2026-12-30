@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Play } from 'lucide-react';
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from 'recharts';
 
 export const SpeedErrorView: React.FC = () => {
@@ -60,15 +58,21 @@ export const SpeedErrorView: React.FC = () => {
   const endY = hitsGround ? 162 : Math.max(18, rawY);
   const endX = hitsGround ? 255 : missesHigh ? 345 : 304;
 
-  const piComparison = useMemo(
-    () => [
-      { name: 'Your Shot', Ep: hasHit ? Number(ep.toFixed(4)) : 0 },
-      { name: '3.14 (π)', Ep: hasHit ? Number(((Math.abs(Math.PI - 3.14) / Math.PI) * 100).toFixed(4)) : 0 },
-      { name: '22/7 (π)', Ep: hasHit ? Number(((Math.abs(Math.PI - 22 / 7) / Math.PI) * 100).toFixed(4)) : 0 },
-      { name: '3.1416 (π)', Ep: hasHit ? Number(((Math.abs(Math.PI - 3.1416) / Math.PI) * 100).toFixed(4)) : 0 },
-    ],
-    [hasHit, ep]
-  );
+  const errorPieData = useMemo(() => {
+    if (!hasHit) {
+      return [
+        { name: 'Target Ready', value: 100, color: '#E5E7EB', display: '100%' },
+      ];
+    }
+    const accuracy = Math.max(0, 100 - ep);
+    const items = [
+      { name: 'Absolute Error (Ea)', value: Math.max(0.5, ea), color: '#F97316', display: `${ea.toFixed(2)} m` },
+      { name: 'Relative Error (Er)', value: Math.max(0.5, er * 100), color: '#0071E3', display: er.toFixed(4) },
+      { name: 'Percentage Error (Ep)', value: Math.max(0.5, ep), color: '#10B981', display: `${ep.toFixed(2)}%` },
+      { name: 'On-Target Accuracy', value: Math.max(0.5, accuracy), color: '#D1FAE5', display: `${accuracy.toFixed(2)}%` },
+    ];
+    return items;
+  }, [hasHit, ea, er, ep]);
 
   // Proper bowstring pull-back & release
   const stringPull = !isShooting && !hasHit ? 14 : arrowProgress < 0.16 ? (0.16 - arrowProgress) * 85 : 0;
@@ -328,7 +332,7 @@ export const SpeedErrorView: React.FC = () => {
           <div className="apple-card p-4 flex-1 flex flex-col min-h-0">
             <div className="flex items-center justify-between mb-2 shrink-0">
               <span className="text-xs font-semibold text-[#1D1D1F]">
-                Percentage Error (Ep %) Comparison
+                Error Distribution (Ea, Er & Ep)
               </span>
               {!hasHit && (
                 <span className="text-[11px] text-[#6E6E73]">
@@ -336,16 +340,59 @@ export const SpeedErrorView: React.FC = () => {
                 </span>
               )}
             </div>
-            <div className="flex-1 min-h-[160px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={piComparison}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#EFEFF2" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 10 }} />
-                  <Tooltip formatter={(v: unknown) => `${Number(v).toFixed(4)}%`} />
-                  <Bar dataKey="Ep" name="Percentage Error (%)" fill="#0071E3" radius={[8, 8, 0, 0]} isAnimationActive={false} />
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="flex-1 min-h-[160px] flex items-center gap-4">
+              <div className="w-1/2 h-full min-h-[150px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={errorPieData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={38}
+                      outerRadius={62}
+                      paddingAngle={hasHit ? 3 : 0}
+                      isAnimationActive={false}
+                    >
+                      {errorPieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(_val: unknown, _name: unknown, props: { payload?: { display?: string } }) =>
+                        props?.payload?.display ?? ''
+                      }
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="w-1/2 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#F97316]" /> Absolute (Ea)
+                  </span>
+                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? `${ea.toFixed(2)} m` : '—'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0071E3]" /> Relative (Er)
+                  </span>
+                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? er.toFixed(4) : '—'}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#1D1D1F]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" /> Percent (Ep)
+                  </span>
+                  <span className="font-mono font-bold text-[#1D1D1F]">{hasHit ? `${ep.toFixed(2)}%` : '—'}</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-black/5">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#6E6E73]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] border border-emerald-300" /> Accuracy
+                  </span>
+                  <span className="font-mono font-bold text-emerald-700">{hasHit ? `${Math.max(0, 100 - ep).toFixed(2)}%` : '—'}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

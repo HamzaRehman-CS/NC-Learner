@@ -13,7 +13,7 @@ import {
 import { NCLearnerLogo } from '../components/LayoutShell';
 import { PresentationQuizFinale } from './PresentationQuizFinale';
 
-const TOTAL_SLIDES = 13;
+const TOTAL_SLIDES = 12;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const FLOATING_GLYPHS = [
@@ -40,41 +40,79 @@ const AmbientStageGlyphs: React.FC = () => (
   </div>
 );
 
+interface CarIterFrame {
+  dist: number;
+  distA?: number;
+  distB?: number;
+}
+
+// Exact physics d(t) = 20t - 2t^2 (target = 35 m at t = 2.26 s)
+const CAR_METHOD_FRAMES: CarIterFrame[][] = [
+  // 0: Bisection (bracket [a, b] in distance space so walls align with car!)
+  [
+    { dist: 0, distA: 0, distB: 50 },
+    { dist: 37.5, distA: 0, distB: 50 },
+    { dist: 21.9, distA: 0, distB: 37.5 },
+    { dist: 30.5, distA: 21.9, distB: 37.5 },
+    { dist: 34.2, distA: 30.5, distB: 37.5 },
+    { dist: 35.0, distA: 34.2, distB: 35.8 },
+  ],
+  // 1: Fixed Point
+  [
+    { dist: 18.0 },
+    { dist: 30.1 },
+    { dist: 33.1 },
+    { dist: 34.4 },
+    { dist: 35.0 },
+  ],
+  // 2: Newton-Raphson
+  [
+    { dist: 18.0 },
+    { dist: 32.7 },
+    { dist: 34.9 },
+    { dist: 35.0 },
+  ],
+  // 3: Secant
+  [
+    { dist: 18.0 },
+    { dist: 34.4 },
+    { dist: 35.0 },
+  ],
+];
+
 export const PresentationView: React.FC = () => {
   const [slide, setSlide] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [quizStarted, setQuizStarted] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const [spotlightIdx, setSpotlightIdx] = useState(0);
-  const [rootEra, setRootEra] = useState(0);
-  const [bisStep, setBisStep] = useState(0);
-  const [fpStep, setFpStep] = useState(0);
-  const [nsStep, setNsStep] = useState(1);
-  const [carMethodIdx, setCarMethodIdx] = useState(0);
-  const [errEra, setErrEra] = useState(0);
-  const [errDetailIdx, setErrDetailIdx] = useState(0);
-  const [archeryFormulaIdx, setArcheryFormulaIdx] = useState(0);
-  const [fdEra, setFdEra] = useState(0);
-  const [diffModeIdx, setDiffModeIdx] = useState(0);
-  const [rocketFormulaIdx, setRocketFormulaIdx] = useState(0);
+  const [spotlightIdx, setSpotlightIdx] = useState(0); // Slide 1
+  const [rootEra, setRootEra] = useState(0); // Slide 2
+  const [whyCarIdx, setWhyCarIdx] = useState(0); // Slide 3
+  const [carMethodIdx, setCarMethodIdx] = useState(0); // Slide 4
+  const [carIterIdx, setCarIterIdx] = useState(0); // Slide 4 Space steps car iterations
+  const [errEra, setErrEra] = useState(0); // Slide 5
+  const [whyErrIdx, setWhyErrIdx] = useState(0); // Slide 6
+  const [errDetailIdx, setErrDetailIdx] = useState(0); // Slide 7
+  const [fdEra, setFdEra] = useState(0); // Slide 8
+  const [whyFdIdx, setWhyFdIdx] = useState(0); // Slide 9
+  const [diffModeIdx, setDiffModeIdx] = useState(0); // Slide 10
 
   const advanceWithinSlide = useCallback(() => {
     if (quizStarted) return;
     if (slide === 1) setSpotlightIdx((v) => (v === 0 ? 1 : 0));
     else if (slide === 2) setRootEra((v) => (v + 1) % 4);
-    else if (slide === 3) {
-      setBisStep((v) => (v + 1) % 5);
-      setFpStep((v) => (v + 1) % 5);
-    } else if (slide === 4) setNsStep((v) => (v % 3) + 1);
-    else if (slide === 5) setCarMethodIdx((v) => (v + 1) % 4);
-    else if (slide === 6) setErrEra((v) => (v + 1) % 3);
+    else if (slide === 3) setWhyCarIdx((v) => (v + 1) % 3);
+    else if (slide === 4) {
+      const frames = CAR_METHOD_FRAMES[carMethodIdx];
+      setCarIterIdx((v) => (v + 1) % frames.length);
+    } else if (slide === 5) setErrEra((v) => (v + 1) % 3);
+    else if (slide === 6) setWhyErrIdx((v) => (v + 1) % 3);
     else if (slide === 7) setErrDetailIdx((v) => (v + 1) % 3);
-    else if (slide === 8) setArcheryFormulaIdx((v) => (v + 1) % 3);
-    else if (slide === 9) setFdEra((v) => (v + 1) % 3);
+    else if (slide === 8) setFdEra((v) => (v + 1) % 3);
+    else if (slide === 9) setWhyFdIdx((v) => (v + 1) % 3);
     else if (slide === 10) setDiffModeIdx((v) => (v + 1) % 3);
-    else if (slide === 11) setRocketFormulaIdx((v) => (v + 1) % 3);
-  }, [slide, quizStarted]);
+  }, [slide, quizStarted, carMethodIdx]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,6 +123,14 @@ export const PresentationView: React.FC = () => {
       } else if (e.key === 'ArrowLeft') {
         setQuizStarted(false);
         setSlide((s) => Math.max(0, s - 1));
+      } else if (slide === 4 && e.key === 'ArrowDown') {
+        e.preventDefault();
+        setCarMethodIdx((m) => (m + 1) % 4);
+        setCarIterIdx(0);
+      } else if (slide === 4 && e.key === 'ArrowUp') {
+        e.preventDefault();
+        setCarMethodIdx((m) => (m + 3) % 4);
+        setCarIterIdx(0);
       } else if (e.code === 'Space') {
         e.preventDefault();
         advanceWithinSlide();
@@ -92,7 +138,7 @@ export const PresentationView: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [advanceWithinSlide]);
+  }, [advanceWithinSlide, slide]);
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -110,17 +156,6 @@ export const PresentationView: React.FC = () => {
     }
   };
 
-  const bisBrackets = [
-    { a: 0, b: 5, c: 2.5 },
-    { a: 0, b: 2.5, c: 1.25 },
-    { a: 1.25, b: 2.5, c: 1.875 },
-    { a: 1.875, b: 2.5, c: 2.188 },
-    { a: 2.188, b: 2.5, c: 2.344 },
-  ];
-  const curBis = bisBrackets[bisStep];
-  const fpGuesses = [1.0, 1.85, 2.09, 2.20, 2.26];
-  const curFp = fpGuesses[fpStep];
-
   const rootHistory = [
     { year: '1817 · Bernard Bolzano', name: 'Bisection Method', usedIn: 'Car Braking Module' },
     { year: '1669 / 1690 · Newton & Raphson', name: 'Newton-Raphson Method', usedIn: 'Car Braking Module' },
@@ -131,27 +166,31 @@ export const PresentationView: React.FC = () => {
   const carMethods = [
     {
       name: 'Bisection Method',
-      how: 'Starts with a time bracket [0, 5] s where the car has not yet reached 35 m at t = 0 and has passed 35 m by t = 5. At every step, it halves the interval and keeps the half containing the 35 m target until it locks onto 2.26 s.',
+      how: 'We take two values — one before the target and one after it — and use a divide-and-conquer strategy to keep cutting the range in half until we reach the exact point.',
       formula: 'c = (a + b) / 2',
       color: 'text-[#0071e3] bg-blue-50 border-blue-300',
+      carColor: '#0284c7',
     },
     {
       name: 'Fixed-Point Iteration',
-      how: 'Rewrites the car braking distance equation into t = g(t) so we can plug in an initial time guess t₀ = 1 s. Each new output becomes the next guess, stepping closer to the 35 m stopping time at 2.26 s.',
+      how: 'We rewrite the equation into a simple update rule, start with one guess, and keep feeding each new answer back in until the value settles on the target.',
       formula: 't_new = g(t₀)',
       color: 'text-purple-700 bg-purple-50 border-purple-300',
+      carColor: '#7c3aed',
     },
     {
       name: 'Newton-Raphson Method',
-      how: 'Uses both the remaining distance f(t) and the car’s instantaneous speed df(t) to draw a tangent line toward zero. Because it follows the exact slope, the car finds the 35 m stopping time in just 4 steps.',
+      how: 'We start with one guess and follow the slope (tangent line) at that point to jump straight toward the target in just a few steps.',
       formula: 't_new = t₀ - f(t₀) / df(t₀)',
       color: 'text-emerald-700 bg-emerald-50 border-emerald-300',
+      carColor: '#10b981',
     },
     {
       name: 'Secant Method',
-      how: 'Draws a straight line through two recent time guesses t₀ and t₁ to estimate where the car hits 35 m. It achieves fast convergence in 4 steps without requiring us to compute a calculus derivative.',
+      how: 'We start with two guesses and draw a straight line through them to step toward the target — getting fast results without needing calculus.',
       formula: 't₂ = t₁ - f(t₁)(t₁ - t₀) / (f(t₁) - f(t₀))',
       color: 'text-amber-700 bg-amber-50 border-amber-300',
+      carColor: '#f59e0b',
     },
   ];
 
@@ -161,34 +200,31 @@ export const PresentationView: React.FC = () => {
     { name: 'Percentage Error (Ep)', who: 'Standardized in 19th-Century Lab Science', when: '1800s' },
   ];
 
-  const errDetails = [
+  const errCards = [
     {
       title: 'Absolute Error (Ea)',
-      formula: 'Ea = |True Value - Experimental Value|',
-      example: 'Target = 100 m, Shot = 87 m → Ea = |100 - 87| = 13 m.',
-      barPct: 13,
-      color: 'bg-blue-500',
+      formula: 'Ea = |True − Exp|',
+      given: 'True = 100 m   ·   Shot = 87 m',
+      calc: 'Ea = |100 − 87| = 13 m',
+      badge: 'border-blue-500 bg-blue-50/80',
+      tagColor: 'text-[#0071e3]',
     },
     {
       title: 'Relative Error (Er)',
-      formula: 'Er = Absolute Error / |True Value|',
-      example: 'Target = 100 m, Ea = 13 m → Er = 13 / 100 = 0.13.',
-      barPct: 13,
-      color: 'bg-amber-500',
+      formula: 'Er = Ea / |True|',
+      given: 'Ea = 13 m   ·   True = 100 m',
+      calc: 'Er = 13 / 100 = 0.13',
+      badge: 'border-amber-500 bg-amber-50/80',
+      tagColor: 'text-amber-700',
     },
     {
       title: 'Percentage Error (Ep)',
-      formula: 'Ep = Relative Error × 100%',
-      example: 'Er = 0.13 → Ep = 0.13 × 100% = 13%.',
-      barPct: 13,
-      color: 'bg-emerald-500',
+      formula: 'Ep = Er × 100%',
+      given: 'Er = 0.13',
+      calc: 'Ep = 0.13 × 100% = 13%',
+      badge: 'border-emerald-500 bg-emerald-50/80',
+      tagColor: 'text-emerald-700',
     },
-  ];
-
-  const archeryFormulas = [
-    { name: 'Absolute Error', formula: 'Ea = |True Value - Experimental Value|' },
-    { name: 'Relative Error', formula: 'Er = Absolute Error / |True Value|' },
-    { name: 'Percentage Error', formula: 'Ep = Relative Error × 100%' },
   ];
 
   const fdHistory = [
@@ -201,48 +237,40 @@ export const PresentationView: React.FC = () => {
     {
       key: 'backward' as const,
       label: 'Backward Difference',
-      formula: '(f(t) - f(t - h)) / h',
-      desc: 'Looks one step behind (t - h). Underestimates speed when the rocket accelerates.',
+      formula: 'bwd = (f(t) - f(t - h)) / h',
+      desc: 'Uses previous altitude f(t - h) and current f(t). Slightly underestimates rocket speed.',
       color: '#f59e0b',
-      badge: 'bg-amber-500 text-white',
+      cardActive: 'border-amber-500 bg-amber-50/80',
+      textColor: 'text-amber-700',
     },
     {
       key: 'central' as const,
       label: 'Central Difference',
-      formula: '(f(t + h) - f(t - h)) / (2h)',
-      desc: 'Balances both sides (t - h and t + h). Matches the exact rocket speed!',
+      formula: 'cen = (f(t + h) - f(t - h)) / (2h)',
+      desc: 'Balances both sides around t, cancelling curvature error for the exact rocket speed.',
       color: '#10b981',
-      badge: 'bg-emerald-600 text-white',
+      cardActive: 'border-emerald-500 bg-emerald-50/80',
+      textColor: 'text-emerald-700',
     },
     {
       key: 'forward' as const,
       label: 'Forward Difference',
-      formula: '(f(t + h) - f(t)) / h',
-      desc: 'Looks one step ahead (t + h). Overestimates speed when the rocket accelerates.',
-      color: '#0071e3',
-      badge: 'bg-[#0071e3] text-white',
-    },
-  ];
-
-  const rocketFormulas = [
-    {
-      name: 'Forward Difference',
       formula: 'fwd = (f(t + h) - f(t)) / h',
-      explain: 'Uses current altitude f(t) and future altitude f(t + h) to estimate upward speed.',
-    },
-    {
-      name: 'Backward Difference',
-      formula: 'bwd = (f(t) - f(t - h)) / h',
-      explain: 'Uses previous altitude f(t - h) and current altitude f(t) to estimate upward speed.',
-    },
-    {
-      name: 'Central Difference',
-      formula: 'cen = (f(t + h) - f(t - h)) / (2h)',
-      explain: 'Averages across both sides around t, cancelling curvature error for exact velocity.',
+      desc: 'Uses current f(t) and next altitude f(t + h). Slightly overestimates rocket speed.',
+      color: '#0071e3',
+      cardActive: 'border-[#0071e3] bg-blue-50/80',
+      textColor: 'text-[#0071e3]',
     },
   ];
 
   const wrapWidth = isFullscreen ? 'max-w-7xl w-full' : 'max-w-6xl w-full';
+  const activeFrames = CAR_METHOD_FRAMES[carMethodIdx];
+  const currentCarFrame = activeFrames[Math.min(carIterIdx, activeFrames.length - 1)];
+  // Unified distance coordinate system: 0m -> x=40, 50m -> x=590 (Target 35m -> x=425)
+  const distToX = (d: number) => 40 + (d / 50) * 550;
+  const carBumperX = distToX(currentCarFrame.dist);
+  const bracketX1 = currentCarFrame.distA !== undefined ? distToX(currentCarFrame.distA) : 40;
+  const bracketX2 = currentCarFrame.distB !== undefined ? distToX(currentCarFrame.distB) : 590;
 
   return (
     <div
@@ -405,120 +433,60 @@ export const PresentationView: React.FC = () => {
               </div>
             )}
 
-            {/* SLIDE 3: BISECTION & FIXED POINT + BOOK DEFINITIONS */}
+            {/* SLIDE 3: WHY USE ROOT FINDING IN CAR BRAKING? */}
             {slide === 3 && (
-              <div className={`${wrapWidth} mx-auto space-y-7`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Bisection & Fixed-Point Iteration</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-                  <div className="rounded-3xl bg-[#f5f5f7] border border-black/5 p-6 sm:p-8 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xl sm:text-2xl font-extrabold text-[#1d1d1f]">Bisection: Squeeze [a, b]</span>
-                      <span className="font-mono text-sm sm:text-base text-[#0071e3] font-bold">c = {curBis.c.toFixed(3)}s</span>
-                    </div>
-                    <div className="relative h-16 rounded-2xl bg-white border border-black/10 overflow-hidden">
-                      <motion.div
-                        animate={{ left: `${(curBis.a / 5) * 100}%`, width: `${((curBis.b - curBis.a) / 5) * 100}%` }}
-                        transition={{ duration: 0.35 }}
-                        className="absolute top-0 bottom-0 bg-blue-500/15 border-x-2 border-[#0071e3]"
-                      />
-                      <div style={{ left: `${(2.26 / 5) * 100}%` }} className="absolute top-0 bottom-0 w-1 bg-red-500" />
-                      <motion.div
-                        animate={{ left: `${(curBis.c / 5) * 100}%` }}
-                        transition={{ duration: 0.35 }}
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-[#0071e3] shadow"
-                      />
-                    </div>
-                    <div className="rounded-2xl bg-white p-4 border border-black/5 text-base text-[#424245]">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> A bracketing root-finding method that follows a divide-and-conquer strategy by repeatedly halving an interval where the function changes sign.
-                    </div>
-                  </div>
-
-                  <div className="rounded-3xl bg-[#f5f5f7] border border-black/5 p-6 sm:p-8 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xl sm:text-2xl font-extrabold text-[#1d1d1f]">Fixed Point: t = g(t)</span>
-                      <span className="font-mono text-sm sm:text-base text-purple-700 font-bold">t = {curFp.toFixed(2)}s</span>
-                    </div>
-                    <div className="relative h-16 rounded-2xl bg-white border border-black/10 overflow-hidden">
-                      <div style={{ left: `${(2.26 / 3) * 100}%` }} className="absolute top-0 bottom-0 w-1 bg-emerald-500" />
-                      <motion.div
-                        animate={{ left: `${(curFp / 3) * 100}%`, y: [0, -10, 0] }}
-                        transition={{ duration: 0.35 }}
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-purple-600 shadow"
-                      />
-                    </div>
-                    <div className="rounded-2xl bg-white p-4 border border-black/5 text-base text-[#424245]">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that rearranges an equation so the variable equals a new function, repeating until consecutive guesses converge.
-                    </div>
-                  </div>
+              <div className={`${wrapWidth} mx-auto space-y-8`}>
+                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">
+                  Why Use Root Finding in Car Braking?
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      title: '1. Stop Before the Obstacle',
+                      text: 'We need the exact time when the car reaches the target distance so it stops safely instead of crashing.',
+                      active: 'bg-blue-50/80 border-[#0071e3]',
+                      accent: 'text-[#0071e3]',
+                    },
+                    {
+                      title: '2. Test Safely Without Crashing',
+                      text: 'Numerical rules let engineers simulate different speeds and brake forces on a computer before building a real car.',
+                      active: 'bg-emerald-50/80 border-emerald-500',
+                      accent: 'text-emerald-700',
+                    },
+                    {
+                      title: '3. Compare Slow vs. Fast Methods',
+                      text: 'Some rules (like Bisection) are slow but guaranteed, while others (like Newton-Raphson) find the stop in 4 steps.',
+                      active: 'bg-amber-50/80 border-amber-500',
+                      accent: 'text-amber-700',
+                    },
+                  ].map((card, idx) => (
+                    <motion.div
+                      key={card.title}
+                      onClick={() => setWhyCarIdx(idx)}
+                      animate={{ opacity: whyCarIdx === idx ? 1 : 0.4, scale: whyCarIdx === idx ? 1.03 : 0.97 }}
+                      className={`rounded-3xl p-7 border-2 cursor-pointer space-y-3 ${
+                        whyCarIdx === idx ? `${card.active} shadow-lg` : 'bg-[#f5f5f7] border-transparent'
+                      }`}
+                    >
+                      <div className={`text-xl sm:text-2xl font-extrabold ${card.accent}`}>{card.title}</div>
+                      <p className="text-base sm:text-lg text-[#424245]">{card.text}</p>
+                    </motion.div>
+                  ))}
                 </div>
               </div>
             )}
 
-            {/* SLIDE 4: NEWTON-RAPHSON & SECANT + DEFINITIONS & GENERAL FORMULAS */}
+            {/* SLIDE 4: CAR BRAKING MODULE (UP/DOWN SWITCHES METHOD, SPACE STEPS CAR) */}
             {slide === 4 && (
-              <div className={`${wrapWidth} mx-auto space-y-7`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Newton-Raphson & Secant Method</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-                  <div className="rounded-3xl bg-[#f5f5f7] border border-black/5 p-6 sm:p-8 space-y-4">
-                    <div className="text-xl sm:text-2xl font-extrabold text-emerald-700">Newton-Raphson (Tangent Step)</div>
-                    <div className="relative h-16 rounded-2xl bg-white border border-black/10 overflow-hidden">
-                      <div style={{ left: '75%' }} className="absolute top-0 bottom-0 w-1 bg-red-500" />
-                      <motion.div
-                        animate={{ left: nsStep === 1 ? '25%' : nsStep === 2 ? '58%' : '75%' }}
-                        transition={{ duration: 0.35 }}
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-emerald-600"
-                      />
-                    </div>
-                    <p className="text-base text-[#424245] bg-white p-4 rounded-2xl border border-black/5">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that uses the tangent line at an initial guess to step rapidly toward the root.
-                    </p>
-                  </div>
-
-                  <div className="rounded-3xl bg-[#f5f5f7] border border-black/5 p-6 sm:p-8 space-y-4">
-                    <div className="text-xl sm:text-2xl font-extrabold text-amber-700">Secant Method (Two-Point Step)</div>
-                    <div className="relative h-16 rounded-2xl bg-white border border-black/10 overflow-hidden">
-                      <div style={{ left: '75%' }} className="absolute top-0 bottom-0 w-1 bg-red-500" />
-                      <motion.div
-                        animate={{ left: nsStep === 1 ? '20%' : nsStep === 2 ? '52%' : '75%' }}
-                        transition={{ duration: 0.35 }}
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-amber-600"
-                      />
-                    </div>
-                    <p className="text-base text-[#424245] bg-white p-4 rounded-2xl border border-black/5">
-                      <strong className="text-[#1d1d1f]">Definition:</strong> An open root-finding method that connects two consecutive guesses with a straight secant line to approximate the root without needing a derivative.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* SLIDE 5: CAR BRAKING MODULE — REAL VISUAL + 4 METHODS & FORMULAS */}
-            {slide === 5 && (
               <div className={`${wrapWidth} mx-auto space-y-5`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Car Braking Module</h2>
+                <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Car Braking Module</h2>
 
-                <div className="rounded-3xl bg-[#f5f5f7] border border-black/10 p-4">
-                  <svg viewBox="0 0 640 120" className="w-full h-36 sm:h-44 rounded-2xl bg-slate-900">
-                    <rect x="0" y="84" width="640" height="36" fill="#1e293b" />
-                    <line x1="15" y1="102" x2="625" y2="102" stroke="#94a3b8" strokeWidth="2" strokeDasharray="16 12" opacity="0.5" />
-                    <rect x="110" y="18" width="290" height="66" fill="#0071e3" opacity="0.14" stroke="#38bdf8" strokeWidth="1.5" />
-                    <line x1="395" y1="16" x2="395" y2="86" stroke="#ef4444" strokeWidth="2.5" />
-                    <circle cx="395" cy="18" r="5" fill="#ef4444" />
-                    <text x="395" y="12" textAnchor="middle" fill="#fca5a5" fontSize="11" fontWeight="700">Target 35m</text>
-                    <g transform="translate(295, 48)">
-                      <rect x="0" y="14" width="84" height="20" rx="7" fill="#0284c7" />
-                      <path d="M16,14 L28,0 L60,0 L72,14 Z" fill="#38bdf8" />
-                      <circle cx="18" cy="34" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
-                      <circle cx="66" cy="34" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
-                    </g>
-                  </svg>
-                </div>
-
+                {/* Method Selector Tabs */}
                 <div className="flex flex-wrap justify-center gap-2.5">
                   {carMethods.map((m, idx) => (
                     <button
                       key={m.name}
-                      onClick={() => setCarMethodIdx(idx)}
+                      onClick={() => { setCarMethodIdx(idx); setCarIterIdx(0); }}
                       className={`px-4 py-2 rounded-full text-sm font-bold cursor-pointer ${
                         carMethodIdx === idx ? 'bg-[#1d1d1f] text-white' : 'bg-[#f5f5f7] text-[#1d1d1f]'
                       }`}
@@ -528,23 +496,86 @@ export const PresentationView: React.FC = () => {
                   ))}
                 </div>
 
+                {/* Interactive Car Road (Space moves car step-by-step!) */}
+                <div
+                  onClick={advanceWithinSlide}
+                  className="relative rounded-3xl bg-[#f5f5f7] border border-black/10 p-4 cursor-pointer"
+                  title="Press Space or click to step iterations"
+                >
+                  <svg viewBox="0 0 640 124" className="w-full h-36 sm:h-44 rounded-2xl bg-slate-900">
+                    {/* Asphalt Road */}
+                    <rect x="0" y="86" width="640" height="38" fill="#1e293b" />
+                    <line x1="15" y1="105" x2="625" y2="105" stroke="#94a3b8" strokeWidth="2" strokeDasharray="16 12" opacity="0.5" />
+
+                    {/* Bisection [a, b] bracket in exact SVG distance coordinates */}
+                    {carMethodIdx === 0 && currentCarFrame.distA !== undefined && (
+                      <motion.g>
+                        <motion.rect
+                          animate={{ x: bracketX1, width: Math.max(4, bracketX2 - bracketX1) }}
+                          transition={{ duration: 0.45, ease: EASE }}
+                          y="14"
+                          height="72"
+                          fill="#38bdf8"
+                          fillOpacity="0.16"
+                        />
+                        <motion.line
+                          animate={{ x1: bracketX1, x2: bracketX1 }}
+                          transition={{ duration: 0.45, ease: EASE }}
+                          y1="14"
+                          y2="86"
+                          stroke="#38bdf8"
+                          strokeWidth="2.5"
+                        />
+                        <motion.line
+                          animate={{ x1: bracketX2, x2: bracketX2 }}
+                          transition={{ duration: 0.45, ease: EASE }}
+                          y1="14"
+                          y2="86"
+                          stroke="#38bdf8"
+                          strokeWidth="2.5"
+                        />
+                      </motion.g>
+                    )}
+
+                    {/* Target 35m line at x=425 */}
+                    <line x1="425" y1="18" x2="425" y2="88" stroke="#ef4444" strokeWidth="2.5" />
+                    <circle cx="425" cy="18" r="5" fill="#ef4444" />
+                    <text x="425" y="12" textAnchor="middle" fill="#fca5a5" fontSize="11" fontWeight="700">Target 35m</text>
+
+                    {/* Car: front bumper (x=84 in group) aligns with carBumperX */}
+                    <motion.g
+                      animate={{ x: carBumperX - 84, y: 50 }}
+                      transition={{ duration: 0.45, ease: EASE }}
+                    >
+                      <rect x="0" y="14" width="84" height="20" rx="7" fill={carMethods[carMethodIdx].carColor} />
+                      <path d="M16,14 L28,0 L60,0 L72,14 Z" fill="#e0f2fe" opacity="0.88" />
+                      <rect x="78" y="17" width="6" height="5" rx="1.5" fill="#fef08a" />
+                      <circle cx="18" cy="34" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+                      <circle cx="66" cy="34" r="8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="2" />
+                    </motion.g>
+                  </svg>
+                </div>
+
+                {/* Simple Definition + Formula */}
                 <motion.div
                   key={carMethodIdx}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-3xl border-2 p-6 space-y-2.5 ${carMethods[carMethodIdx].color}`}
+                  className={`rounded-3xl border-2 p-6 space-y-3 ${carMethods[carMethodIdx].color}`}
                 >
-                  <div className="font-extrabold text-xl sm:text-2xl">{carMethods[carMethodIdx].name}</div>
-                  <p className="text-base sm:text-lg">{carMethods[carMethodIdx].how}</p>
-                  <div className="font-mono text-sm sm:text-base font-extrabold bg-white/90 px-4 py-2.5 rounded-xl inline-block">
-                    General Formula: {carMethods[carMethodIdx].formula}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="font-extrabold text-xl sm:text-2xl">{carMethods[carMethodIdx].name}</div>
+                    <div className="font-mono text-sm sm:text-base font-extrabold bg-white/90 px-4 py-2 rounded-xl">
+                      {carMethods[carMethodIdx].formula}
+                    </div>
                   </div>
+                  <p className="text-base sm:text-lg">{carMethods[carMethodIdx].how}</p>
                 </motion.div>
               </div>
             )}
 
-            {/* SLIDE 6: HISTORY OF ERROR ANALYSIS (WHO, WHAT, WHEN ONLY) */}
-            {slide === 6 && (
+            {/* SLIDE 5: HISTORY OF ERROR ANALYSIS */}
+            {slide === 5 && (
               <div className={`${wrapWidth} mx-auto space-y-8`}>
                 <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Error Analysis: Discovery & Dates</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -566,83 +597,118 @@ export const PresentationView: React.FC = () => {
               </div>
             )}
 
-            {/* SLIDE 7: ABSOLUTE, RELATIVE & PERCENTAGE ERROR */}
-            {slide === 7 && (
-              <div className={`${wrapWidth} mx-auto space-y-6 text-center`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f]">Absolute, Relative & Percentage Error</h2>
-                <div className="flex justify-center gap-3">
-                  {errDetails.map((e, idx) => (
-                    <button
-                      key={e.title}
-                      onClick={() => setErrDetailIdx(idx)}
-                      className={`px-5 py-2.5 rounded-full text-sm sm:text-base font-bold cursor-pointer ${
-                        errDetailIdx === idx ? 'bg-[#0071e3] text-white' : 'bg-[#f5f5f7] text-[#1d1d1f]'
+            {/* SLIDE 6: WHY USE ERROR ANALYSIS IN ARCHERY? */}
+            {slide === 6 && (
+              <div className={`${wrapWidth} mx-auto space-y-8`}>
+                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">
+                  Why Use Error Analysis in Archery?
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      title: '1. Measure Exact Distance Missed',
+                      text: 'Absolute Error tells us in plain meters how far our arrow landed from the target center.',
+                      active: 'bg-orange-50/80 border-orange-500',
+                      accent: 'text-orange-700',
+                    },
+                    {
+                      title: '2. Judge If a Miss Is Big or Small',
+                      text: 'Missing by 5 m on a 10 m target is huge, but missing by 5 m on a 100 m target is small — Relative Error shows that.',
+                      active: 'bg-blue-50/80 border-[#0071e3]',
+                      accent: 'text-[#0071e3]',
+                    },
+                    {
+                      title: '3. Give an Easy Accuracy Score',
+                      text: 'Percentage Error converts the miss into a clear percentage so anyone can tell how accurate the shot was.',
+                      active: 'bg-emerald-50/80 border-emerald-500',
+                      accent: 'text-emerald-700',
+                    },
+                  ].map((card, idx) => (
+                    <motion.div
+                      key={card.title}
+                      onClick={() => setWhyErrIdx(idx)}
+                      animate={{ opacity: whyErrIdx === idx ? 1 : 0.4, scale: whyErrIdx === idx ? 1.03 : 0.97 }}
+                      className={`rounded-3xl p-7 border-2 cursor-pointer space-y-3 ${
+                        whyErrIdx === idx ? `${card.active} shadow-lg` : 'bg-[#f5f5f7] border-transparent'
                       }`}
                     >
-                      {e.title.split(' ')[0]} Error
-                    </button>
-                  ))}
-                </div>
-
-                <motion.div
-                  key={errDetailIdx}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="max-w-4xl mx-auto rounded-3xl bg-[#f5f5f7] border border-black/5 p-7 sm:p-9 space-y-4 text-left"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="text-2xl sm:text-3xl font-extrabold text-[#1d1d1f]">{errDetails[errDetailIdx].title}</h3>
-                    <span className="font-mono text-base sm:text-lg font-extrabold px-4 py-2 rounded-2xl bg-white border border-black/10 text-[#0071e3]">
-                      {errDetails[errDetailIdx].formula}
-                    </span>
-                  </div>
-                  <p className="text-lg sm:text-xl text-[#1d1d1f] font-semibold">{errDetails[errDetailIdx].example}</p>
-                  <div className="w-72 h-3 rounded-full bg-white overflow-hidden border border-black/10">
-                    <motion.div
-                      animate={{ width: `${errDetails[errDetailIdx].barPct}%` }}
-                      className={`h-full ${errDetails[errDetailIdx].color}`}
-                    />
-                  </div>
-                </motion.div>
-              </div>
-            )}
-
-            {/* SLIDE 8: ARCHERY TARGET MODULE */}
-            {slide === 8 && (
-              <div className={`${wrapWidth} mx-auto space-y-6`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Archery Target Module</h2>
-                <div className="rounded-3xl bg-[#f5f5f7] border border-black/10 p-4">
-                  <svg viewBox="0 0 640 120" className="w-full h-36 sm:h-44 rounded-2xl bg-gradient-to-b from-sky-50 to-emerald-50">
-                    <rect x="0" y="96" width="640" height="24" fill="#86efac" />
-                    <path d="M70,34 Q90,60 70,86" fill="none" stroke="#78350f" strokeWidth="4" />
-                    <path d="M76,60 Q280,25 490,60" fill="none" stroke="#0071e3" strokeWidth="2" strokeDasharray="6 4" />
-                    <circle cx="515" cy="60" r="24" fill="#ef4444" stroke="#fff" strokeWidth="3" />
-                    <circle cx="515" cy="60" r="10" fill="#fef08a" />
-                    <line x1="470" y1="60" x2="508" y2="60" stroke="#78350f" strokeWidth="3" />
-                    <text x="515" y="108" textAnchor="middle" fill="#1e293b" fontSize="11" fontWeight="700">Target = 100 m</text>
-                  </svg>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                  {archeryFormulas.map((f, idx) => (
-                    <motion.div
-                      key={f.name}
-                      onClick={() => setArcheryFormulaIdx(idx)}
-                      animate={{ scale: archeryFormulaIdx === idx ? 1.03 : 0.98, opacity: archeryFormulaIdx === idx ? 1 : 0.5 }}
-                      className={`rounded-3xl p-6 border-2 text-center cursor-pointer ${
-                        archeryFormulaIdx === idx ? 'bg-emerald-50 border-emerald-500 shadow-lg' : 'bg-[#f5f5f7] border-transparent'
-                      }`}
-                    >
-                      <div className="text-sm font-bold text-[#6e6e73]">{f.name}</div>
-                      <div className="font-mono text-lg sm:text-xl font-extrabold text-[#1d1d1f] mt-2">{f.formula}</div>
+                      <div className={`text-xl sm:text-2xl font-extrabold ${card.accent}`}>{card.title}</div>
+                      <p className="text-base sm:text-lg text-[#424245]">{card.text}</p>
                     </motion.div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* SLIDE 9: HISTORY OF FINITE DIFFERENCES (WHO, WHAT, WHEN ONLY) */}
-            {slide === 9 && (
+            {/* SLIDE 7: MERGED ERROR ANALYSIS + ARCHERY TARGET MODULE */}
+            {slide === 7 && (
+              <div className={`${wrapWidth} mx-auto space-y-5`}>
+                <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">
+                  Error Analysis & Archery Target Module
+                </h2>
+
+                {/* Clean Archery Target Visual (Arrow stuck in outer ring of target board, off-center at 87m) */}
+                <div className="rounded-3xl bg-[#f5f5f7] border border-black/10 p-3.5">
+                  <svg viewBox="0 0 640 120" className="w-full h-36 sm:h-40 rounded-2xl bg-gradient-to-b from-sky-50 to-emerald-50">
+                    <rect x="0" y="96" width="640" height="24" fill="#86efac" />
+                    {/* Bow on left */}
+                    <path d="M62,32 Q84,60 62,88" fill="none" stroke="#78350f" strokeWidth="4.5" strokeLinecap="round" />
+                    <line x1="62" y1="32" x2="62" y2="88" stroke="#64748b" strokeWidth="1.5" />
+                    {/* Dotted trajectory into outer target ring */}
+                    <path d="M68,60 Q285,16 508,65" fill="none" stroke="#0071e3" strokeWidth="2" strokeDasharray="6 4" />
+
+                    {/* Wooden Target Stand */}
+                    <line x1="530" y1="78" x2="516" y2="100" stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+                    <line x1="530" y1="78" x2="544" y2="100" stroke="#78350f" strokeWidth="4" strokeLinecap="round" />
+
+                    {/* Multi-ring Archery Target at 100m */}
+                    <circle cx="530" cy="54" r="30" fill="#ffffff" stroke="#cbd5e1" strokeWidth="2" />
+                    <circle cx="530" cy="54" r="22" fill="#0284c7" />
+                    <circle cx="530" cy="54" r="14" fill="#ef4444" />
+                    <circle cx="530" cy="54" r="6.5" fill="#facc15" />
+
+                    {/* Arrow stuck in outer ring (508, 65) — visibly off the yellow bullseye */}
+                    <line x1="466" y1="65" x2="504" y2="65" stroke="#78350f" strokeWidth="3.5" strokeLinecap="round" />
+                    <polygon points="504,61 513,65 504,69" fill="#1e293b" />
+                    <polygon points="462,61 470,65 462,69" fill="#ef4444" />
+                    <circle cx="513" cy="65" r="3" fill="#dc2626" />
+
+                    {/* Labels */}
+                    <text x="456" y="112" textAnchor="middle" fill="#0f172a" fontSize="11" fontWeight="800">Shot = 87 m</text>
+                    <text x="546" y="112" textAnchor="middle" fill="#b91c1c" fontSize="11" fontWeight="800">Bullseye = 100 m</text>
+                  </svg>
+                </div>
+
+                {/* 3 Clean Error Cards (Space highlights each) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {errCards.map((c, idx) => (
+                    <motion.div
+                      key={c.title}
+                      onClick={() => setErrDetailIdx(idx)}
+                      animate={{
+                        scale: errDetailIdx === idx ? 1.03 : 0.98,
+                        opacity: errDetailIdx === idx ? 1 : 0.5,
+                      }}
+                      className={`rounded-3xl p-5 sm:p-6 border-2 cursor-pointer space-y-3 ${
+                        errDetailIdx === idx ? `${c.badge} shadow-lg` : 'bg-[#f5f5f7] border-transparent'
+                      }`}
+                    >
+                      <div className={`text-lg sm:text-xl font-extrabold ${c.tagColor}`}>{c.title}</div>
+                      <div className="font-mono text-sm sm:text-base font-bold bg-white px-3.5 py-2 rounded-xl border border-black/10 text-[#1d1d1f] text-center whitespace-nowrap">
+                        {c.formula}
+                      </div>
+                      <div className="space-y-1 pt-0.5 text-center">
+                        <div className="text-xs sm:text-sm font-medium text-[#6e6e73]">{c.given}</div>
+                        <div className="font-mono text-sm sm:text-base font-extrabold text-[#1d1d1f]">{c.calc}</div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* SLIDE 8: HISTORY OF FINITE DIFFERENCES */}
+            {slide === 8 && (
               <div className={`${wrapWidth} mx-auto space-y-8`}>
                 <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Finite Differences: Discovery & Dates</h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -664,92 +730,119 @@ export const PresentationView: React.FC = () => {
               </div>
             )}
 
-            {/* SLIDE 10: FORWARD, BACKWARD & CENTRAL DIFFERENCE */}
-            {slide === 10 && (
-              <div className={`${wrapWidth} mx-auto space-y-6`}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1d1d1f]">Forward, Backward & Central Difference</h2>
-                  <div className="flex gap-2">
-                    {diffModes.map((m, idx) => (
-                      <button
-                        key={m.key}
-                        onClick={() => setDiffModeIdx(idx)}
-                        className={`px-4 py-2 rounded-full text-sm font-bold cursor-pointer ${
-                          diffModeIdx === idx ? m.badge : 'bg-[#f5f5f7] text-[#1d1d1f]'
-                        }`}
-                      >
-                        {m.label.split(' ')[0]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-3xl bg-[#f5f5f7] p-6 sm:p-8 grid grid-cols-1 md:grid-cols-2 gap-7 items-center">
-                  <svg viewBox="0 0 300 140" className="w-full h-48 rounded-2xl bg-white border border-black/10">
-                    <path d="M 30 120 Q 150 105 265 20" fill="none" stroke="#334155" strokeWidth="2.5" />
-                    <circle cx="85" cy="105" r="4.5" fill="#f59e0b" />
-                    <circle cx="150" cy="82" r="5.5" fill="#10b981" />
-                    <circle cx="215" cy="46" r="4.5" fill="#0071e3" />
-                    <motion.line
-                      animate={{
-                        x1: diffModeIdx === 0 ? 85 : diffModeIdx === 1 ? 85 : 150,
-                        y1: diffModeIdx === 0 ? 105 : diffModeIdx === 1 ? 110 : 82,
-                        x2: diffModeIdx === 0 ? 150 : diffModeIdx === 1 ? 215 : 215,
-                        y2: diffModeIdx === 0 ? 82 : diffModeIdx === 1 ? 54 : 46,
-                      }}
-                      transition={{ duration: 0.35 }}
-                      stroke={diffModes[diffModeIdx].color}
-                      strokeWidth="4"
-                    />
-                  </svg>
-                  <div className="space-y-4">
-                    <div className="font-mono text-base sm:text-lg font-extrabold px-4 py-3 rounded-2xl bg-white border border-black/10 text-[#1d1d1f]">
-                      {diffModes[diffModeIdx].formula}
-                    </div>
-                    <p className="text-base sm:text-lg text-[#424245]">{diffModes[diffModeIdx].desc}</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* SLIDE 11: ROCKET SPEED MODULE */}
-            {slide === 11 && (
-              <div className={`${wrapWidth} mx-auto space-y-6`}>
-                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">Rocket Speed Module</h2>
-                <div className="rounded-3xl bg-[#f5f5f7] border border-black/10 p-4">
-                  <svg viewBox="0 0 640 115" className="w-full h-32 sm:h-40 rounded-2xl bg-slate-950">
-                    <text x="120" y="34" fill="#fbbf24" fontSize="12" fontWeight="700">Prev (t - h)</text>
-                    <text x="295" y="34" fill="#34d399" fontSize="12" fontWeight="700">Exact (t)</text>
-                    <text x="470" y="34" fill="#38bdf8" fontSize="12" fontWeight="700">Coming (t + h)</text>
-                    <g transform="translate(300, 62)">
-                      <polygon points="-16,8 0,2 0,14" fill="#f97316" />
-                      <rect x="0" y="0" width="38" height="16" rx="6" fill="#f8fafc" />
-                      <polygon points="38,0 52,8 38,16" fill="#ef4444" />
-                    </g>
-                  </svg>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {rocketFormulas.map((rf, idx) => (
+            {/* SLIDE 9: WHY USE FINITE DIFFERENCES IN ROCKET LAUNCH? */}
+            {slide === 9 && (
+              <div className={`${wrapWidth} mx-auto space-y-8`}>
+                <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">
+                  Why Use Finite Differences in Rocket Launch?
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                  {[
+                    {
+                      title: '1. Sensors Send Step Readings',
+                      text: 'Rocket radar only sends height readings every h seconds, so we cannot take a normal textbook derivative directly.',
+                      active: 'bg-amber-50/80 border-amber-500',
+                      accent: 'text-amber-700',
+                    },
+                    {
+                      title: '2. Estimate Speed Any Moment',
+                      text: 'Forward, Backward, and Central differences let us calculate the rocket’s upward speed using only nearby height points.',
+                      active: 'bg-blue-50/80 border-[#0071e3]',
+                      accent: 'text-[#0071e3]',
+                    },
+                    {
+                      title: '3. Central Gives Best Accuracy',
+                      text: 'Looking both behind (t - h) and ahead (t + h) balances out curve error so flight computers get the cleanest speed.',
+                      active: 'bg-emerald-50/80 border-emerald-500',
+                      accent: 'text-emerald-700',
+                    },
+                  ].map((card, idx) => (
                     <motion.div
-                      key={rf.name}
-                      onClick={() => setRocketFormulaIdx(idx)}
-                      animate={{ scale: rocketFormulaIdx === idx ? 1.03 : 0.97, opacity: rocketFormulaIdx === idx ? 1 : 0.45 }}
-                      className={`rounded-3xl p-6 border-2 cursor-pointer ${
-                        rocketFormulaIdx === idx ? 'bg-blue-50/70 border-[#0071e3] shadow-lg' : 'bg-[#f5f5f7] border-transparent'
+                      key={card.title}
+                      onClick={() => setWhyFdIdx(idx)}
+                      animate={{ opacity: whyFdIdx === idx ? 1 : 0.4, scale: whyFdIdx === idx ? 1.03 : 0.97 }}
+                      className={`rounded-3xl p-7 border-2 cursor-pointer space-y-3 ${
+                        whyFdIdx === idx ? `${card.active} shadow-lg` : 'bg-[#f5f5f7] border-transparent'
                       }`}
                     >
-                      <div className="text-sm font-extrabold text-[#0071e3]">{rf.name}</div>
-                      <div className="font-mono text-sm sm:text-base font-extrabold text-[#1d1d1f] mt-1.5">{rf.formula}</div>
-                      <p className="text-sm sm:text-base text-[#424245] mt-2.5">{rf.explain}</p>
+                      <div className={`text-xl sm:text-2xl font-extrabold ${card.accent}`}>{card.title}</div>
+                      <p className="text-base sm:text-lg text-[#424245]">{card.text}</p>
                     </motion.div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* SLIDE 12: CONCLUSION + START QUIZ OR QUIZ FINALE */}
-            {slide === 12 && !quizStarted && (
+            {/* SLIDE 10: MERGED FINITE DIFFERENCES + ROCKET SPEED MODULE */}
+            {slide === 10 && (
+              <div className={`${wrapWidth} mx-auto space-y-5`}>
+                <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1d1d1f] text-center">
+                  Finite Differences & Rocket Speed Module
+                </h2>
+
+                {/* Top Visual: Rocket Launch + Live Slope Seesaw */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="rounded-3xl bg-slate-950 border border-slate-800 p-4 flex items-center justify-center">
+                    <svg viewBox="0 0 320 110" className="w-full h-32">
+                      <text x="55" y="26" fill="#fbbf24" fontSize="11" fontWeight="700">Prev (t - h)</text>
+                      <text x="150" y="26" fill="#34d399" fontSize="11" fontWeight="700">Exact (t)</text>
+                      <text x="235" y="26" fill="#38bdf8" fontSize="11" fontWeight="700">Coming (t + h)</text>
+                      <g transform="translate(145, 56)">
+                        <polygon points="-16,8 0,2 0,14" fill="#f97316" />
+                        <rect x="0" y="0" width="38" height="16" rx="6" fill="#f8fafc" />
+                        <polygon points="38,0 52,8 38,16" fill="#ef4444" />
+                      </g>
+                    </svg>
+                  </div>
+
+                  <div className="rounded-3xl bg-[#f5f5f7] border border-black/10 p-3 flex items-center justify-center">
+                    <svg viewBox="0 0 300 120" className="w-full h-32 rounded-2xl bg-white">
+                      <path d="M 30 105 Q 150 90 265 18" fill="none" stroke="#334155" strokeWidth="2.5" />
+                      <circle cx="85" cy="92" r="4.5" fill="#f59e0b" />
+                      <circle cx="150" cy="70" r="5.5" fill="#10b981" />
+                      <circle cx="215" cy="38" r="4.5" fill="#0071e3" />
+                      <motion.line
+                        animate={{
+                          x1: diffModeIdx === 0 ? 85 : diffModeIdx === 1 ? 85 : 150,
+                          y1: diffModeIdx === 0 ? 92 : diffModeIdx === 1 ? 96 : 70,
+                          x2: diffModeIdx === 0 ? 150 : diffModeIdx === 1 ? 215 : 215,
+                          y2: diffModeIdx === 0 ? 70 : diffModeIdx === 1 ? 44 : 38,
+                        }}
+                        transition={{ duration: 0.35 }}
+                        stroke={diffModes[diffModeIdx].color}
+                        strokeWidth="4"
+                      />
+                    </svg>
+                  </div>
+                </div>
+
+                {/* 3 Formula Cards (Space cycles Backward -> Central -> Forward) */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  {diffModes.map((m, idx) => (
+                    <motion.div
+                      key={m.key}
+                      onClick={() => setDiffModeIdx(idx)}
+                      animate={{
+                        scale: diffModeIdx === idx ? 1.03 : 0.98,
+                        opacity: diffModeIdx === idx ? 1 : 0.5,
+                      }}
+                      className={`rounded-3xl p-5 border-2 cursor-pointer space-y-2 ${
+                        diffModeIdx === idx ? `${m.cardActive} shadow-lg` : 'bg-[#f5f5f7] border-transparent'
+                      }`}
+                    >
+                      <div className={`text-lg font-extrabold ${m.textColor}`}>{m.label}</div>
+                      <div className="font-mono text-xs sm:text-sm font-bold bg-white px-3 py-2 rounded-xl border border-black/10 text-[#1d1d1f]">
+                        {m.formula}
+                      </div>
+                      <p className="text-sm text-[#424245]">{m.desc}</p>
+                    </motion.div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* SLIDE 11: CONCLUSION + START QUIZ OR QUIZ FINALE */}
+            {slide === 11 && !quizStarted && (
               <div className="max-w-4xl mx-auto text-center space-y-7 py-2">
                 <h2 className="text-4xl sm:text-5xl font-extrabold text-[#1d1d1f]">Conclusion</h2>
                 <p className="text-lg sm:text-2xl text-[#424245] leading-relaxed">
@@ -767,7 +860,7 @@ export const PresentationView: React.FC = () => {
               </div>
             )}
 
-            {slide === 12 && quizStarted && (
+            {slide === 11 && quizStarted && (
               <PresentationQuizFinale onExitQuiz={() => setQuizStarted(false)} />
             )}
           </motion.div>
