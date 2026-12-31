@@ -238,7 +238,7 @@ export const PresentationView: React.FC = () => {
       key: 'backward' as const,
       label: 'Backward Difference',
       formula: 'bwd = (f(t) - f(t - h)) / h',
-      desc: 'Uses previous altitude f(t - h) and current f(t). Slightly underestimates rocket speed.',
+      desc: 'Looks one step back (past height → now) to guess how fast the rocket just went.',
       color: '#f59e0b',
       cardActive: 'border-amber-500 bg-amber-50/80',
       textColor: 'text-amber-700',
@@ -247,7 +247,7 @@ export const PresentationView: React.FC = () => {
       key: 'central' as const,
       label: 'Central Difference',
       formula: 'cen = (f(t + h) - f(t - h)) / (2h)',
-      desc: 'Balances both sides around t, cancelling curvature error for the exact rocket speed.',
+      desc: 'Looks one step back AND one step ahead to get the exact speed in the middle!',
       color: '#10b981',
       cardActive: 'border-emerald-500 bg-emerald-50/80',
       textColor: 'text-emerald-700',
@@ -256,7 +256,7 @@ export const PresentationView: React.FC = () => {
       key: 'forward' as const,
       label: 'Forward Difference',
       formula: 'fwd = (f(t + h) - f(t)) / h',
-      desc: 'Uses current f(t) and next altitude f(t + h). Slightly overestimates rocket speed.',
+      desc: 'Looks one step ahead (now → next height) to guess how fast the rocket is going.',
       color: '#0071e3',
       cardActive: 'border-[#0071e3] bg-blue-50/80',
       textColor: 'text-[#0071e3]',
@@ -777,20 +777,20 @@ export const PresentationView: React.FC = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {[
                     {
-                      title: '1. Sensors Send Step Readings',
-                      text: 'Rocket radar only sends height readings every h seconds, so we cannot take a normal textbook derivative directly.',
+                      title: '1. We Only Get Snapshots',
+                      text: 'A rocket does not tell us its speed every second — it only sends quick height photos as it flies up.',
                       active: 'bg-amber-50/80 border-amber-500',
                       accent: 'text-amber-700',
                     },
                     {
-                      title: '2. Estimate Speed Any Moment',
-                      text: 'Forward, Backward, and Central differences let us calculate the rocket’s upward speed using only nearby height points.',
+                      title: '2. Two Photos Tell the Speed',
+                      text: 'By checking how much higher the rocket went between two photos, we can easily find how fast it is flying.',
                       active: 'bg-blue-50/80 border-[#0071e3]',
                       accent: 'text-[#0071e3]',
                     },
                     {
-                      title: '3. Central Gives Best Accuracy',
-                      text: 'Looking both behind (t - h) and ahead (t + h) balances out curve error so flight computers get the cleanest speed.',
+                      title: '3. Both Sides Is Best',
+                      text: 'Checking one photo behind and one photo ahead gives the fairest, most accurate speed in the middle!',
                       active: 'bg-emerald-50/80 border-emerald-500',
                       accent: 'text-emerald-700',
                     },
@@ -851,6 +851,22 @@ export const PresentationView: React.FC = () => {
                         strokeWidth="4"
                       />
                     </svg>
+                  </div>
+                </div>
+
+                {/* Simple f, t, h Reference Legend */}
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-black/10 text-xs sm:text-sm font-semibold text-[#1d1d1f]">
+                    <span className="font-mono font-extrabold text-[#0071e3]">f</span>
+                    <span>= Rocket Height (how high it is)</span>
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-black/10 text-xs sm:text-sm font-semibold text-[#1d1d1f]">
+                    <span className="font-mono font-extrabold text-emerald-700">t</span>
+                    <span>= Time Right Now</span>
+                  </div>
+                  <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white border border-black/10 text-xs sm:text-sm font-semibold text-[#1d1d1f]">
+                    <span className="font-mono font-extrabold text-amber-700">h</span>
+                    <span>= Small Time Step (seconds back/ahead)</span>
                   </div>
                 </div>
 
